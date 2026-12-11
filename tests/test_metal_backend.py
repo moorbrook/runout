@@ -74,3 +74,14 @@ def test_wall_exit_survives_deep_traversal(depth: int) -> None:
     )
     assert valid.tolist() == [True]
     assert chords.tolist() == [1.]
+
+
+def test_pose_order_across_dispatch_boundary() -> None:
+    verts = np.array([[0., 0., 0.], [2., 0., 0.], [0., 2., 0.]])
+    faces = [[0, 1, 2]]
+    a = GpuBvhPart("a", verts, faces, device="metal")
+    b = GpuBvhPart("b", verts, faces, device="metal")
+    poses = np.repeat(np.eye(4)[None], 515, axis=0)
+    poses[:, 2, 3] = np.arange(1, 516) / 16.
+    result = pair_distance_poses_gpu(a, b, poses, check_penetration=False)
+    assert [r.min_distance_mm for r in result] == poses[:, 2, 3].tolist()
