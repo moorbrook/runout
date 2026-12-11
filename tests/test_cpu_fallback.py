@@ -26,12 +26,15 @@ from runout import (
     resolve_device,
     warp_available,
 )
+from runout.metal_bvh import metal_available
 
 
 def _cpu_devices() -> list[str]:
     devs = ["numpy"]
     if warp_available():
         devs.insert(0, "cpu")
+    if metal_available():
+        devs.insert(0, "metal")
     return devs
 
 

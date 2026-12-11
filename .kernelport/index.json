@@ -1,0 +1,5 @@
+{
+  "kernelport_zoo/pose_aabb_gap_sq/kernel.cu::pose_aabb_gap_sq": "pose_aabb_gap_sq-838a31",
+  "kernelport_zoo/pose_point_tri_min_dist/kernel.cu::pose_point_tri_min_dist": "pose_point_tri_min_dist-965b99",
+  "kernelport_zoo/ray_tri_closest_hit/kernel.cu::ray_tri_closest_hit": "ray_tri_closest_hit-3eec46"
+}

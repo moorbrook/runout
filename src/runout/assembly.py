@@ -561,7 +561,7 @@ def check_step_assembly_geometry_gpu(
     n_pairs_bool = 0
     max_ov = 0.0
     min_clr = float("inf")
-    bvh_prefix = "gpu_bvh" if active_dev != "numpy" else "cpu_bvh"
+    bvh_prefix = "metal_bvh" if active_dev == "metal" else ("gpu_bvh" if active_dev != "numpy" else "cpu_bvh")
 
     t_narrow = time.perf_counter()
     t_bool_acc = 0.0

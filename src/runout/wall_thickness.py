@@ -31,6 +31,7 @@ from typing import Any
 import numpy as np
 
 from .cpu_bvh import _cpu_point_in_mesh_parity, _cpu_raycast_wall_thickness
+from .metal_bvh import metal_point_in_mesh_parity, metal_raycast_wall_thickness
 from .kernels_wall import (
     AREA_WEIGHT_TOTAL_I64,
     HIST1_BANKS,
@@ -388,7 +389,7 @@ def _ensure_gpu_wall_cache(
             )
             n_valid_tris = int(valid_t.size)
             n_rays = int(offsets[-1])
-            if part.device != "numpy" and wp is not None and n_rays > 67_108_863:
+            if part.device not in ("numpy", "metal") and wp is not None and n_rays > 67_108_863:
                 raise ValueError(
                     f"GPU wall-thickness reduction supports at most 67,108,863 rays (got {n_rays}); "
                     "reduce n_samples."
@@ -420,7 +421,7 @@ def _ensure_gpu_wall_cache(
             "offsets_cpu": offsets,
             "lock": threading.Lock(),
         }
-        if part.device != "numpy" and wp is not None and n_rays > 0:
+        if part.device not in ("numpy", "metal") and wp is not None and n_rays > 0:
             dev = part.device
             wk = _get_wall_warp_kernels()
             _ensure_warp_module_loaded(wk["precompute_rays"], dev)
@@ -622,11 +623,11 @@ def _get_tuned_cubql_mesh(part: GpuBvhPart, cache: dict[str, Any]) -> Any:
         )
         pts_f32 = part._wp_orig_points_f32 if part._wp_orig_points_f32 is not None else (part._wp_points_f32 if is_unsubdiv else None)
         idx_i32 = part._wp_orig_indices if part._wp_orig_indices is not None else (part._wp_indices if is_unsubdiv else None)
-        if pts_f32 is None and wp is not None and part.device != "numpy":
+        if pts_f32 is None and wp is not None and part.device not in ("numpy", "metal"):
             pts_c = np.ascontiguousarray(part.verts_mm - part.origin_mm, dtype=np.float32)
             pts_f32 = wp.array(pts_c, dtype=wp.vec3f, device=part.device)
             part._wp_orig_points_f32 = pts_f32
-        if idx_i32 is None and wp is not None and part.device != "numpy":
+        if idx_i32 is None and wp is not None and part.device not in ("numpy", "metal"):
             idx_f = np.ascontiguousarray(part.tris.ravel(), dtype=np.int32)
             idx_i32 = wp.array(idx_f, dtype=wp.int32, device=part.device)
             part._wp_orig_indices = idx_i32
@@ -829,7 +830,7 @@ def check_wall_thickness_gpu(
     else:
         min_t = float(min_chord_mm)
 
-    use_gpu = active_dev != "numpy" and warp_available() and wp is not None
+    use_gpu = active_dev not in ("numpy", "metal") and warp_available() and wp is not None
     if use_gpu:
         cache = _ensure_gpu_wall_cache(
             bvh_part,
@@ -1623,19 +1624,34 @@ def check_wall_thickness_gpu(
             device=active_dev,
         )
     tri_pts, cpu_bvh = bvh_part._get_cpu_orig_bvh()
-    chords, exit_pts, valid = _cpu_raycast_wall_thickness(
-        tri_pts,
-        bvh_part.tri_normals,
-        corner_smooth,
-        cpu_bvh,
-        sample_tri,
-        sample_pts,
-        sample_dirs,
-        max_t=max_t,
-        cos_opening=cos_opening,
-        min_t=min_t,
-        vol_sign=vol_sign,
-    )
+    if active_dev == "metal":
+        chords, exit_pts, valid = metal_raycast_wall_thickness(
+            tri_pts,
+            bvh_part.tri_normals,
+            corner_smooth,
+            cpu_bvh,
+            sample_tri,
+            sample_pts,
+            sample_dirs,
+            max_t=max_t,
+            cos_opening=cos_opening,
+            min_t=min_t,
+            vol_sign=vol_sign,
+        )
+    else:
+        chords, exit_pts, valid = _cpu_raycast_wall_thickness(
+            tri_pts,
+            bvh_part.tri_normals,
+            corner_smooth,
+            cpu_bvh,
+            sample_tri,
+            sample_pts,
+            sample_dirs,
+            max_t=max_t,
+            cos_opening=cos_opening,
+            min_t=min_t,
+            vol_sign=vol_sign,
+        )
     if confirm_midpoints and bvh_part.watertight and np.any(valid):
         v_idx = np.flatnonzero(valid)
         order_v = v_idx[np.argsort(chords[v_idx], kind="mergesort")]
@@ -1645,7 +1661,11 @@ def check_wall_thickness_gpu(
             if near_viol.size > 0:
                 check_set = np.unique(np.concatenate([check_set, near_viol]))
         mids = 0.5 * (sample_pts[check_set] + exit_pts[check_set])
-        is_inside = _cpu_point_in_mesh_parity(mids, tri_pts, cpu_bvh)
+        is_inside = (
+            metal_point_in_mesh_parity(mids, tri_pts, cpu_bvh)
+            if active_dev == "metal"
+            else _cpu_point_in_mesh_parity(mids, tri_pts, cpu_bvh)
+        )
         valid[check_set[~is_inside]] = False
     sample_pts_out = sample_pts.copy() if return_samples else None
 

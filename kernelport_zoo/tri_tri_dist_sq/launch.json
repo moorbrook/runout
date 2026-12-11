@@ -1,0 +1,25 @@
+{
+  "name": "tri_tri_dist_sq",
+  "source": "kernel.cu",
+  "entry": "tri_tri_dist_sq",
+  "dtypes": ["float32"],
+  "params": [
+    {"name": "ta",      "kind": "input",  "dtype": "float32", "shape": ["n_pairs", 9]},
+    {"name": "tb",      "kind": "input",  "dtype": "float32", "shape": ["n_pairs", 9]},
+    {"name": "out_d2",  "kind": "output", "dtype": "float32", "shape": ["n_pairs"]},
+    {"name": "n_pairs", "kind": "scalar", "dtype": "int32",   "value": "n_pairs"}
+  ],
+  "launch": {"grid": ["cdiv(n_pairs, 256)"], "block": [256], "shared_mem": 0},
+  "cases": [
+    {"name": "tiny_1", "dims": {"n_pairs": 1}},
+    {"name": "tiny_7", "dims": {"n_pairs": 7}},
+    {"name": "odd_1023", "dims": {"n_pairs": 1023}},
+    {"name": "pow2_16384", "dims": {"n_pairs": 16384}},
+    {"name": "large_262144", "dims": {"n_pairs": 262144}}
+  ],
+  "init": {
+    "ta": {"dist": "uniform", "low": -10.0, "high": -0.5, "step": 0.0625},
+    "tb": {"dist": "uniform", "low": 0.5,   "high": 10.0, "step": 0.0625}
+  },
+  "bench_case": "large_262144"
+}

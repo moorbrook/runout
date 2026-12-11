@@ -1,0 +1,127 @@
+{
+  "id": "kernelport_zoo/ray_tri_closest_hit/kernel.cu::ray_tri_closest_hit",
+  "name": "ray_tri_closest_hit",
+  "file": "kernelport_zoo/ray_tri_closest_hit/kernel.cu",
+  "line": 5,
+  "end_line": 58,
+  "params": [
+    {
+      "name": "ray_o",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "ray_d",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "tri_v0",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "tri_e1",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "tri_e2",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "out_t",
+      "type": "float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": false,
+      "dtype": "float32",
+      "written": true,
+      "read": false,
+      "kind": "output"
+    },
+    {
+      "name": "out_hits",
+      "type": "int* __restrict__",
+      "base_type": "int",
+      "is_pointer": true,
+      "is_const": false,
+      "dtype": "int32",
+      "written": true,
+      "read": false,
+      "kind": "output"
+    },
+    {
+      "name": "n_rays",
+      "type": "int",
+      "base_type": "int",
+      "is_pointer": false,
+      "is_const": false,
+      "dtype": "int32",
+      "written": false,
+      "read": false,
+      "kind": "scalar"
+    },
+    {
+      "name": "n_tris",
+      "type": "int",
+      "base_type": "int",
+      "is_pointer": false,
+      "is_const": false,
+      "dtype": "int32",
+      "written": false,
+      "read": false,
+      "kind": "scalar"
+    },
+    {
+      "name": "max_t",
+      "type": "float",
+      "base_type": "float",
+      "is_pointer": false,
+      "is_const": false,
+      "dtype": "float32",
+      "written": false,
+      "read": false,
+      "kind": "scalar"
+    }
+  ],
+  "template_params": [],
+  "launch_bounds": "",
+  "extern_c": true,
+  "features": [],
+  "launches": [],
+  "generated_by": "",
+  "warnings": [],
+  "source_hash": "ed18883d8f31a9b7c0351132c0758da7df191bed912790116cabf749b2322978"
+}

@@ -275,7 +275,7 @@ def _ensure_parts_radial_bounds(
     misses_gpu: dict[str, list[tuple[GpuBvhPart, float, float]]] = {}
     misses_cpu: list[tuple[GpuBvhPart, float, float]] = []
     wp_ready = (
-        any(p.device != "numpy" for p in parts_list)
+        any(p.device not in ("numpy", "metal") for p in parts_list)
         and wp is not None
         and warp_available()
     )
@@ -423,7 +423,7 @@ def _batched_sliding_screen(
         return max_pen, has_cross
 
     use_gpu = (
-        guide_part.device != "numpy"
+        guide_part.device not in ("numpy", "metal")
         and all(m.device == guide_part.device for m in moving_parts)
         and warp_available()
         and wp is not None
@@ -2518,7 +2518,7 @@ def _advance_free_part_gpu(
     final_window = max(2.0e-6, min(1.0e-4, 0.05 * thresh)) if thresh > 1.0e-4 else 2.0e-6
 
     use_gpu = (
-        placed_part.device != "numpy"
+        placed_part.device not in ("numpy", "metal")
         and all(m.device == placed_part.device for m in moving_parts)
         and warp_available()
         and wp is not None
@@ -4609,7 +4609,7 @@ def check_removable_gpu(
     use_gpu_batch = (
         len(moving_parts) == 1
         and len(active_free) >= 1
-        and active_dev != "numpy"
+        and active_dev not in ("numpy", "metal")
         and all(parts_map[pn].device == active_dev for _, pn, _ in active_free)
         and warp_available()
         and wp is not None
@@ -4908,7 +4908,7 @@ def check_assembly_sequence_gpu(
     axis_aabb_arrs: dict[tuple[float, float, float], np.ndarray] = {}
     axis_radial_arrs: dict[tuple[float, float, float], np.ndarray | None] = {}
     wp_ready = (
-        any(p.device != "numpy" for p in all_parts_list)
+        any(p.device not in ("numpy", "metal") for p in all_parts_list)
         and wp is not None
         and warp_available()
     )
@@ -5124,7 +5124,7 @@ def check_assembly_sequence_gpu(
             active_dev = ctx["active_dev"]
             can_batch_gpu = (
                 len(moving_parts) == 1
-                and active_dev != "numpy"
+                and active_dev not in ("numpy", "metal")
                 and all(parts_map[pn].device == active_dev for _, pn, _ in active_free)
                 and wp_ready
             )

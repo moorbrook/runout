@@ -1,0 +1,116 @@
+{
+  "id": "kernelport_zoo/pose_aabb_gap_sq/kernel.cu::pose_aabb_gap_sq",
+  "name": "pose_aabb_gap_sq",
+  "file": "kernelport_zoo/pose_aabb_gap_sq/kernel.cu",
+  "line": 5,
+  "end_line": 55,
+  "params": [
+    {
+      "name": "poses_r",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "poses_t",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "box_center",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "box_half",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "target_lo",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "target_hi",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "out_gap_sq",
+      "type": "float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": false,
+      "dtype": "float32",
+      "written": true,
+      "read": false,
+      "kind": "output"
+    },
+    {
+      "name": "n_poses",
+      "type": "int",
+      "base_type": "int",
+      "is_pointer": false,
+      "is_const": false,
+      "dtype": "int32",
+      "written": false,
+      "read": false,
+      "kind": "scalar"
+    },
+    {
+      "name": "n_boxes",
+      "type": "int",
+      "base_type": "int",
+      "is_pointer": false,
+      "is_const": false,
+      "dtype": "int32",
+      "written": false,
+      "read": false,
+      "kind": "scalar"
+    }
+  ],
+  "template_params": [],
+  "launch_bounds": "",
+  "extern_c": true,
+  "features": [],
+  "launches": [],
+  "generated_by": "",
+  "warnings": [],
+  "source_hash": "fcb15a1f526e9937bc1ad80dd1daaba3324d96e07ba814064b346c9d90d6e7b9"
+}

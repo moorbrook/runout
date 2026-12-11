@@ -1991,6 +1991,9 @@ def _cmd_doctor(args: argparse.Namespace, out: TextIO) -> int:
     dev_arg = _normalize_device_arg(args.device)
     active_dev = resolve_device(dev_arg)
     has_warp = warp_available()
+    from .metal_bvh import metal_available
+
+    has_metal = metal_available()
     has_manifold = _has_manifold3d()
     step_be = _step_backend_available()
     has_nanocct = _module_available("nanocct")
@@ -2018,6 +2021,7 @@ def _cmd_doctor(args: argparse.Namespace, out: TextIO) -> int:
         "warp_available": has_warp,
         "warp_version": warp_ver,
         "cuda_available": cuda_avail,
+        "metal_available": has_metal,
         "manifold3d_available": has_manifold,
         "step_backend": step_be,
         "nanocct_available": has_nanocct,

@@ -1,0 +1,129 @@
+{
+  "id": "kernelport_zoo/pose_point_tri_min_dist/kernel.cu::pose_point_tri_min_dist",
+  "name": "pose_point_tri_min_dist",
+  "file": "kernelport_zoo/pose_point_tri_min_dist/kernel.cu",
+  "line": 67,
+  "end_line": 107,
+  "params": [
+    {
+      "name": "poses_r",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "poses_t",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "pts_a",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "tri_v0",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "tri_e1",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "tri_e2",
+      "type": "const float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": true,
+      "dtype": "float32",
+      "written": false,
+      "read": true,
+      "kind": "input"
+    },
+    {
+      "name": "out_d2",
+      "type": "float* __restrict__",
+      "base_type": "float",
+      "is_pointer": true,
+      "is_const": false,
+      "dtype": "float32",
+      "written": true,
+      "read": false,
+      "kind": "output"
+    },
+    {
+      "name": "n_poses",
+      "type": "int",
+      "base_type": "int",
+      "is_pointer": false,
+      "is_const": false,
+      "dtype": "int32",
+      "written": false,
+      "read": false,
+      "kind": "scalar"
+    },
+    {
+      "name": "n_pts",
+      "type": "int",
+      "base_type": "int",
+      "is_pointer": false,
+      "is_const": false,
+      "dtype": "int32",
+      "written": false,
+      "read": false,
+      "kind": "scalar"
+    },
+    {
+      "name": "n_tris",
+      "type": "int",
+      "base_type": "int",
+      "is_pointer": false,
+      "is_const": false,
+      "dtype": "int32",
+      "written": false,
+      "read": false,
+      "kind": "scalar"
+    }
+  ],
+  "template_params": [],
+  "launch_bounds": "",
+  "extern_c": true,
+  "features": [
+    "vector_loads"
+  ],
+  "launches": [],
+  "generated_by": "",
+  "warnings": [],
+  "source_hash": "7174256272c551d0d1acaa95183db91ff3787e53e6be31255aecfa2a8647514b"
+}

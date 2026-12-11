@@ -514,7 +514,7 @@ class GpuBvhPart:
                 self.verts_mm, self.tris, split_edge, max_total_tris=max_bvh_tris, max_rounds=4
             )
 
-            if self.device != "numpy":
+            if self.device not in ("numpy", "metal"):
                 self._upload_bvh_gpu()
 
         self.build_ms: float = (time.perf_counter() - t0) * 1.0e3
@@ -746,7 +746,7 @@ class GpuBvhPart:
 
     def _upgrade_bvh_winding_number(self) -> None:
         """Ensure GPU BVH meshes support generalized winding numbers for non-watertight shells."""
-        if self.device == "numpy" or wp is None:
+        if self.device in ("numpy", "metal") or wp is None:
             return
         if self._wp_mesh is not None and not getattr(self._wp_mesh, "support_winding_number", False):
             self._wp_mesh = self._make_wp_mesh(
@@ -881,7 +881,7 @@ class GpuBvhPart:
 
     @property
     def _wp_rep_verts_f64(self) -> Any:
-        if self._wp_rep_verts_f64_cache is None and self.device != "numpy" and wp is not None:
+        if self._wp_rep_verts_f64_cache is None and self.device not in ("numpy", "metal") and wp is not None:
             with self._cache_lock:
                 if self._wp_rep_verts_f64_cache is None:
                     self._wp_rep_verts_f64_cache = wp.array(
@@ -927,7 +927,7 @@ class GpuBvhPart:
 
     @property
     def _wp_pen_pts_f64(self) -> Any:
-        if self._wp_pen_pts_f64_cache is None and self.device != "numpy" and wp is not None:
+        if self._wp_pen_pts_f64_cache is None and self.device not in ("numpy", "metal") and wp is not None:
             with self._cache_lock:
                 if self._wp_pen_pts_f64_cache is None:
                     if (
@@ -1011,7 +1011,7 @@ class GpuBvhPart:
         """Build a lazy cuBQL-accelerated raycast mesh (1.4x-3x faster rays for watertight meshes)."""
         if self._wp_orig_mesh_cubql is not None:
             return self._wp_orig_mesh_cubql
-        if self.device == "numpy" or wp is None:
+        if self.device in ("numpy", "metal") or wp is None:
             return None
         is_unsubdiv = (
             self.n_bvh_tris == int(self.tris.shape[0])
@@ -1123,7 +1123,7 @@ class GpuBvhPart:
         return self.tris
 
     def _upload_bvh_gpu(self) -> None:
-        if wp is None or self.device == "numpy":
+        if wp is None or self.device in ("numpy", "metal"):
             return
         pts_centered = np.ascontiguousarray(self._bvh_verts_mm - self.origin_mm, dtype=np.float32)
         idx_flat = np.ascontiguousarray(self._bvh_tris.ravel(), dtype=np.int32)
@@ -1252,7 +1252,7 @@ class GpuBvhPart:
         obj._k4_pen_clusters_cache = None
         obj._vert_max_edge_f32_cache = None
 
-        if obj.device != "numpy" and wp is not None and base._wp_verts_f64 is not None:
+        if obj.device not in ("numpy", "metal") and wp is not None and base._wp_verts_f64 is not None:
             if base._wp_points_f32 is not None:
                 obj._wp_points_f32 = wp.clone(base._wp_points_f32)
             else:
@@ -1318,7 +1318,7 @@ class GpuBvhPart:
                 f"update_rigid_transform subdivided BVH mismatch for {self.name!r}: "
                 f"proxy has {self.n_bvh_tris} BVH tris, base {base.name!r} has {base.n_bvh_tris}"
             )
-        use_wp_refit = self.device != "numpy" and wp is not None and self._wp_mesh is not None
+        use_wp_refit = self.device not in ("numpy", "metal") and wp is not None and self._wp_mesh is not None
         if use_wp_refit:
             if base._wp_verts_f64 is None or self._wp_verts_f64 is None or self._wp_points_f32 is None:
                 raise ValueError(
@@ -1569,7 +1569,7 @@ class GpuBvhPart:
                 )
             return cached
 
-        if self.device != "numpy" and wp is not None:
+        if self.device not in ("numpy", "metal") and wp is not None:
             if self._wp_orig_mesh is None:
                 need_wn = not self.watertight
                 if self._bvh_tris.shape[0] == self.tris.shape[0] and self._bvh_verts_mm.shape[0] == self.verts_mm.shape[0]:
@@ -1611,7 +1611,7 @@ class GpuBvhPart:
             self.verts_mm, self.tris, self.tri_normals, crease_angle_deg=crease_angle_deg
         )
         s0 = s1 = s2 = None
-        if self.device != "numpy" and wp is not None:
+        if self.device not in ("numpy", "metal") and wp is not None:
             s0 = wp.array(
                 np.ascontiguousarray(corner_smooth[:, 0, :]), dtype=wp.vec3d, device=self.device
             )

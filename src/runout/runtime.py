@@ -10,6 +10,8 @@ from typing import Any
 
 import numpy as np
 
+from .metal_bvh import metal_available
+
 try:
     import warp as wp
 
@@ -66,7 +68,7 @@ def _reset_cpu_pool_after_fork() -> None:
 def _ensure_warp_module_loaded(kernel: Any, device: str) -> None:
     """Compile/load a Warp kernel's module once safely before any concurrent CPU/GPU launch."""
     global _LOADED_CPU_MODULES
-    if wp is None or str(device) == "numpy":
+    if wp is None or str(device) in ("numpy", "metal"):
         return
     mod = getattr(kernel, "module", None)
     if mod is None:
@@ -140,11 +142,17 @@ def warp_available() -> bool:
 
 
 def resolve_device(requested: str | None = None) -> str:
-    """Resolve active execution device: 'cuda:0', 'cpu' (Warp), or 'numpy' (fallback)."""
+    """Resolve active execution device: 'cuda:0', 'metal' (Apple Silicon GPU), 'cpu' (Warp), or 'numpy'."""
     if requested is not None:
         req = str(requested).strip()
         if req == "numpy":
             return "numpy"
+        if req == "metal":
+            if not metal_available():
+                raise ValueError(
+                    "Device 'metal' requested, but Apple Silicon Metal (mlx) is unavailable."
+                )
+            return "metal"
         if req == "auto":
             return resolve_device(None)
         if not warp_available():
@@ -153,15 +161,19 @@ def resolve_device(requested: str | None = None) -> str:
             if req == "cuda" or (req.startswith("cuda:") and req[5:].isdigit()):
                 raise ValueError(
                     f"Device {req!r} requested, but Warp/CUDA is unavailable "
-                    "(install warp-lang with CUDA or use device='numpy')."
+                    "(install warp-lang with CUDA or use device='metal'/'numpy')."
                 )
             raise ValueError(
-                f"Unknown device {req!r}; expected 'auto', 'cuda:0', 'cpu', or 'numpy'."
+                f"Unknown device {req!r}; expected 'auto', 'cuda:0', 'metal', 'cpu', or 'numpy'."
             )
         return str(wp.get_device(req))
-    if not warp_available():
-        return "numpy"
-    return "cuda:0" if wp.is_cuda_available() else "cpu"
+    if warp_available() and wp.is_cuda_available():
+        return "cuda:0"
+    if os.environ.get("RUNOUT_DISABLE_WARP") != "1" and metal_available():
+        return "metal"
+    if warp_available():
+        return "cpu"
+    return "numpy"
 
 
 def _get_fp64_probe_kernel() -> Any:
@@ -196,7 +208,7 @@ def fp64_precision_self_test(device: str | None = None) -> dict[str, Any]:
     delta = 1.0e-7
     exact = math.hypot(base + delta, delta) - base
 
-    if dev == "numpy":
+    if dev in ("numpy", "metal"):
         x = np.array([base + delta], dtype=np.float64)
         y = np.array([delta], dtype=np.float64)
         got = float((np.sqrt(x * x + y * y) - np.float64(base))[0])

@@ -26,6 +26,7 @@ from .cpu_bvh import (
 )
 from .gpu_mesh_prep import gpu_batch_compute_slab_vmax_f32
 from .kernels import _get_warp_kernels
+from .metal_bvh import metal_point_in_mesh_parity, metal_poses_distance_batch
 from .mesh_utils import (
     _PROJ_ROW_ATOL,
     _RIGID_ORTHO_RTOL,
@@ -4337,14 +4338,41 @@ def _pair_distance_gpu_impl(
         qa, qb, R_q, t_q = part_b, part_a, R_ba, t_ba
 
     use_gpu = (
-        qa.device != "numpy"
-        and qb.device != "numpy"
+        qa.device not in ("numpy", "metal")
+        and qb.device not in ("numpy", "metal")
         and qa.device == qb.device
         and warp_available()
         and wp is not None
     )
 
     if not use_gpu:
+        if qa.device == "metal" and qb.device == "metal" and (qa.n_bvh_tris * qb.n_bvh_tris) >= 65_536:
+            R_inv_single = R_q.T
+            t_inv_single = -(R_inv_single @ t_q)
+            (_, r_m), = metal_poses_distance_batch(
+                qa,
+                qb,
+                R_q[None, :, :],
+                t_q[None, :],
+                R_inv_single[None, :, :],
+                t_inv_single[None, :],
+                [0],
+                np.array([aabb_gap], dtype=np.float64),
+                np.array([has_interior_aabb_overlap], dtype=bool),
+                np.array([has_interior_aabb_overlap], dtype=bool),
+                check_penetration=check_penetration,
+                max_dist_mm=max_dist_mm,
+                compute_overlap_volume=False,
+                both_wt_poses=bool(qa.watertight and qb.watertight),
+                pdr_cls=PairDistanceResult,
+                pen_fns=(
+                    _cpu_penetration_depth,
+                    _cpu_strict_interior_crossing,
+                    _cpu_shallow_penetration_refine_fp64,
+                    _cpu_crossing_penetration_depth_fp64,
+                ),
+            )
+            return r_m
         ta_raw, bvh_a_raw = qa._get_cpu_bvh()
         tb, bvh_b = qb._get_cpu_bvh()
         cpu_md = (
@@ -7138,7 +7166,7 @@ def pair_distance_batch_gpu(
         ib_list[idx] = idb
 
     wp_ready = (
-        any(p.device != "numpy" for p in unique_parts)
+        any(p.device not in ("numpy", "metal") for p in unique_parts)
         and wp is not None
         and warp_available()
     )
@@ -7249,8 +7277,8 @@ def pair_distance_batch_gpu(
                 has_int_ov_p = pos_ov_p
 
             use_gpu = (
-                dev_a != "numpy"
-                and dev_b != "numpy"
+                dev_a not in ("numpy", "metal")
+                and dev_b not in ("numpy", "metal")
                 and dev_a == dev_b
                 and wp_ready
             )
@@ -7654,96 +7682,128 @@ def pair_distance_poses_gpu(
         lo_q_all, hi_q_all = lo_b_a, hi_b_a
 
     use_gpu = (
-        qa.device != "numpy"
-        and qb.device != "numpy"
+        qa.device not in ("numpy", "metal")
+        and qb.device not in ("numpy", "metal")
         and qa.device == qb.device
         and warp_available()
         and wp is not None
     )
 
     if not use_gpu:
-        ta_raw, bvh_a_raw = qa._get_cpu_bvh()
-        tb_raw, bvh_b_raw = qb._get_cpu_bvh()
-        bvh_a_raw.get_kdtree()
-        bvh_b_raw.get_kdtree()
-        if check_penetration:
-            _ = qa.watertight
-            _ = qb.watertight
-            _ = qa._rep_verts_mm
-            _ = qb._rep_verts_mm
-            _ = qa._pen_pts_mm
-            _ = qb._pen_pts_mm
-        cpu_md = (
-            (float(max_dist_mm) if float(max_dist_mm) > 0.0 else 2.0e-4)
-            if max_dist_mm is not None
-            else None
-        )
-        eps_noise = max(qa.bvh_eps_mm, qb.bvh_eps_mm) * 2.0
-        pdr_cls = PairDistanceResult
-        active_indices = idx_arr.tolist()
-
-        def _eval_pose_chunk_np(pose_indices: list[int]) -> list[tuple[int, PairDistanceResult]]:
-            out_chunk: list[tuple[int, PairDistanceResult]] = []
-            for p_i in pose_indices:
-                t_p0 = time.perf_counter()
-                R_p = R_q_all[p_i]
-                t_p = t_q_all[p_i]
-                rot_arg = None if np.array_equal(R_p, _EYE3_F64) else R_p
-                d_min, act_p = _cpu_dual_bvh_distance(
-                    ta_raw, bvh_a_raw, tb_raw, bvh_b_raw, offset_a=t_p, rot_a=rot_arg, max_dist=cpu_md
-                )
-                d_min = max(float(aabb_gaps[p_i]), d_min)
-                mp_p = 0.0
-                hc_p = False
-                if check_penetration and bool(has_interior_overlaps[p_i]):
-                    mp_p = _cpu_penetration_depth(qa, qb, t_p, rot=rot_arg, min_dist_hint=d_min)
-                    if d_min <= 1.0e-5 and mp_p == 0.0:
-                        hc_p = _cpu_strict_interior_crossing(qa, qb, t_p, rot=rot_arg)
-                    if mp_p <= eps_noise and d_min > 1.0e-5:
-                        mp_p = 0.0
-                    if d_min <= 1.0e-9 and mp_p == 0.0:
-                        sh_pen, sh_cross = _cpu_shallow_penetration_refine_fp64(
-                            qa, qb, t_p, rot=rot_arg
-                        )
-                        if sh_pen > 0.0:
-                            mp_p = sh_pen
-                        if sh_cross:
-                            hc_p = True
-                    if hc_p and mp_p == 0.0:
-                        mp_p = _cpu_crossing_penetration_depth_fp64(qa, qb, t_p, rot=rot_arg)
-                signed_p = -mp_p if mp_p > 0.0 else d_min
-                ub_p = float("inf") if (cpu_md is not None and d_min >= cpu_md - 1.0e-12) else d_min
-                need_bool_p = compute_overlap_volume and (
-                    mp_p > 0.0
-                    or hc_p
-                    or (both_wt_poses and bool(pos_aabb_ov_arr[p_i]) and d_min <= 1.0e-9)
-                )
-                out_chunk.append((
-                    p_i,
-                    pdr_cls(
-                        d_min,
-                        mp_p,
-                        signed_p,
-                        d_min,
-                        ub_p,
-                        act_p,
-                        (time.perf_counter() - t_p0) * 1.0e3,
-                        hc_p,
-                        None if need_bool_p else (0.0 if compute_overlap_volume else None),
-                    ),
-                ))
-            return out_chunk
-
-        n_w_np = min(_cpu_worker_count(), max(1, n_active // 2)) if n_active >= 4 else 1
-        pose_pool_np = _get_cpu_pool(n_w_np) if n_w_np > 1 else None
-        if pose_pool_np is not None:
-            pose_buckets: list[list[int]] = [[] for _ in range(n_w_np)]
-            for k_b, p_i in enumerate(active_indices):
-                pose_buckets[k_b % n_w_np].append(p_i)
-            done_chunks = list(pose_pool_np.map(_eval_pose_chunk_np, [b for b in pose_buckets if b]))
-            flat_done = [item for ch in done_chunks for item in ch]
+        if qa.device == "metal" and qb.device == "metal":
+            if check_penetration:
+                _ = qa.watertight
+                _ = qb.watertight
+                _ = qa._rep_verts_mm
+                _ = qb._rep_verts_mm
+                _ = qa._pen_pts_mm
+                _ = qb._pen_pts_mm
+            flat_done = metal_poses_distance_batch(
+                qa,
+                qb,
+                R_q_all,
+                t_q_all,
+                R_inv_all,
+                t_inv_all,
+                idx_arr.tolist(),
+                aabb_gaps,
+                has_interior_overlaps,
+                pos_aabb_ov_arr,
+                check_penetration=check_penetration,
+                max_dist_mm=max_dist_mm,
+                compute_overlap_volume=compute_overlap_volume,
+                both_wt_poses=both_wt_poses,
+                pdr_cls=PairDistanceResult,
+                pen_fns=(
+                    _cpu_penetration_depth,
+                    _cpu_strict_interior_crossing,
+                    _cpu_shallow_penetration_refine_fp64,
+                    _cpu_crossing_penetration_depth_fp64,
+                ),
+            )
         else:
-            flat_done = _eval_pose_chunk_np(active_indices)
+            ta_raw, bvh_a_raw = qa._get_cpu_bvh()
+            tb_raw, bvh_b_raw = qb._get_cpu_bvh()
+            bvh_a_raw.get_kdtree()
+            bvh_b_raw.get_kdtree()
+            if check_penetration:
+                _ = qa.watertight
+                _ = qb.watertight
+                _ = qa._rep_verts_mm
+                _ = qb._rep_verts_mm
+                _ = qa._pen_pts_mm
+                _ = qb._pen_pts_mm
+            cpu_md = (
+                (float(max_dist_mm) if float(max_dist_mm) > 0.0 else 2.0e-4)
+                if max_dist_mm is not None
+                else None
+            )
+            eps_noise = max(qa.bvh_eps_mm, qb.bvh_eps_mm) * 2.0
+            pdr_cls = PairDistanceResult
+            active_indices = idx_arr.tolist()
+
+            def _eval_pose_chunk_np(pose_indices: list[int]) -> list[tuple[int, PairDistanceResult]]:
+                out_chunk: list[tuple[int, PairDistanceResult]] = []
+                for p_i in pose_indices:
+                    t_p0 = time.perf_counter()
+                    R_p = R_q_all[p_i]
+                    t_p = t_q_all[p_i]
+                    rot_arg = None if np.array_equal(R_p, _EYE3_F64) else R_p
+                    d_min, act_p = _cpu_dual_bvh_distance(
+                        ta_raw, bvh_a_raw, tb_raw, bvh_b_raw, offset_a=t_p, rot_a=rot_arg, max_dist=cpu_md
+                    )
+                    d_min = max(float(aabb_gaps[p_i]), d_min)
+                    mp_p = 0.0
+                    hc_p = False
+                    if check_penetration and bool(has_interior_overlaps[p_i]):
+                        mp_p = _cpu_penetration_depth(qa, qb, t_p, rot=rot_arg, min_dist_hint=d_min)
+                        if d_min <= 1.0e-5 and mp_p == 0.0:
+                            hc_p = _cpu_strict_interior_crossing(qa, qb, t_p, rot=rot_arg)
+                        if mp_p <= eps_noise and d_min > 1.0e-5:
+                            mp_p = 0.0
+                        if d_min <= 1.0e-9 and mp_p == 0.0:
+                            sh_pen, sh_cross = _cpu_shallow_penetration_refine_fp64(
+                                qa, qb, t_p, rot=rot_arg
+                            )
+                            if sh_pen > 0.0:
+                                mp_p = sh_pen
+                            if sh_cross:
+                                hc_p = True
+                        if hc_p and mp_p == 0.0:
+                            mp_p = _cpu_crossing_penetration_depth_fp64(qa, qb, t_p, rot=rot_arg)
+                    signed_p = -mp_p if mp_p > 0.0 else d_min
+                    ub_p = float("inf") if (cpu_md is not None and d_min >= cpu_md - 1.0e-12) else d_min
+                    need_bool_p = compute_overlap_volume and (
+                        mp_p > 0.0
+                        or hc_p
+                        or (both_wt_poses and bool(pos_aabb_ov_arr[p_i]) and d_min <= 1.0e-9)
+                    )
+                    out_chunk.append((
+                        p_i,
+                        pdr_cls(
+                            d_min,
+                            mp_p,
+                            signed_p,
+                            d_min,
+                            ub_p,
+                            act_p,
+                            (time.perf_counter() - t_p0) * 1.0e3,
+                            hc_p,
+                            None if need_bool_p else (0.0 if compute_overlap_volume else None),
+                        ),
+                    ))
+                return out_chunk
+
+            n_w_np = min(_cpu_worker_count(), max(1, n_active // 2)) if n_active >= 4 else 1
+            pose_pool_np = _get_cpu_pool(n_w_np) if n_w_np > 1 else None
+            if pose_pool_np is not None:
+                pose_buckets: list[list[int]] = [[] for _ in range(n_w_np)]
+                for k_b, p_i in enumerate(active_indices):
+                    pose_buckets[k_b % n_w_np].append(p_i)
+                done_chunks = list(pose_pool_np.map(_eval_pose_chunk_np, [b for b in pose_buckets if b]))
+                flat_done = [item for ch in done_chunks for item in ch]
+            else:
+                flat_done = _eval_pose_chunk_np(active_indices)
 
         if compute_overlap_volume:
             for p_i, r_p in flat_done:

@@ -17,6 +17,7 @@ from .mesh_io import (
     overlap_mesh_fp64,
     write_binary_stl,
 )
+from .metal_bvh import metal_available
 from .part import GpuBvhPart
 from .runtime import fp64_precision_self_test, resolve_device, warp_available
 from .step_io import extract_step_surface_mesh
@@ -55,6 +56,7 @@ __all__ = [
     "PrecisionPreset",
     "resolve_precision_preset",
     "warp_available",
+    "metal_available",
     "resolve_device",
     "fp64_precision_self_test",
     "extract_step_surface_mesh",

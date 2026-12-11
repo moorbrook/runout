@@ -1,0 +1,14 @@
+{
+  "kernel": "pose_aabb_gap_sq",
+  "backend": "cuda",
+  "status": "UNVERIFIED",
+  "hardware": "no GPU",
+  "reason": "cupy not importable (No module named 'cupy'); pip install kernelport[cuda]",
+  "code_hash": "",
+  "reference_hash": "",
+  "spec_hash": "",
+  "tolerances": {},
+  "cases": [],
+  "timestamp": "2026-12-04T08:13:43+00:00",
+  "schema_version": 1
+}

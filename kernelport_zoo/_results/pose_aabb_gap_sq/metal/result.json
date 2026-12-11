@@ -1,0 +1,156 @@
+{
+  "kernel": "pose_aabb_gap_sq",
+  "backend": "metal",
+  "status": "PASS",
+  "hardware": "Apple M5 Pro (Metal)",
+  "reason": "",
+  "code_hash": "9d598098981aa9d8e7e575b5af7bfe66e5541f88bb06f7cbcdd49ce7d1645b26",
+  "reference_hash": "fc838399116d7f8dae39b69e1dd9d7b37d36232f106e98c3bcb11d1069779ffa",
+  "spec_hash": "935a88a0889f5027ea4fbe4d1224484c9485e36db86adae94af2c209eaa4fc12",
+  "tolerances": {
+    "float32": {
+      "rtol": 1.3e-06,
+      "atol": 1e-05,
+      "reason": "torch.testing default for float32"
+    }
+  },
+  "cases": [
+    {
+      "case": "tiny_1x1",
+      "dtype": "float32",
+      "passed": true,
+      "input_hash": "289d3a987e3f4caba4f1513846b3aff9558b7cd613f8cf63333c8a2408125852",
+      "outputs": [
+        {
+          "name": "out_gap_sq",
+          "passed": true,
+          "shape": [
+            1,
+            1
+          ],
+          "dtype": "float32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 1,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        }
+      ],
+      "error": ""
+    },
+    {
+      "case": "tiny_3x7",
+      "dtype": "float32",
+      "passed": true,
+      "input_hash": "bcaedb4bbb692a323f04b2d1888da676de3793226062fc96d42aa8340773e4ac",
+      "outputs": [
+        {
+          "name": "out_gap_sq",
+          "passed": true,
+          "shape": [
+            3,
+            7
+          ],
+          "dtype": "float32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 21,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        }
+      ],
+      "error": ""
+    },
+    {
+      "case": "odd_13x1023",
+      "dtype": "float32",
+      "passed": true,
+      "input_hash": "f10b634d24aab7030df5854e2b42ce7733f16c0a4734f16e1e7e9f7bdf26dac9",
+      "outputs": [
+        {
+          "name": "out_gap_sq",
+          "passed": true,
+          "shape": [
+            13,
+            1023
+          ],
+          "dtype": "float32",
+          "reason": "",
+          "max_abs_err": 0.000244140625,
+          "max_rel_err": 1.8111745485058805e-07,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 13299,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        }
+      ],
+      "error": ""
+    },
+    {
+      "case": "pow2_64x512",
+      "dtype": "float32",
+      "passed": true,
+      "input_hash": "32405e970d1177dec20da7d894842443eefdd0a190327b032ced1930f7866e84",
+      "outputs": [
+        {
+          "name": "out_gap_sq",
+          "passed": true,
+          "shape": [
+            64,
+            512
+          ],
+          "dtype": "float32",
+          "reason": "",
+          "max_abs_err": 0.000244140625,
+          "max_rel_err": 2.0627586054679194e-07,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 32768,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        }
+      ],
+      "error": ""
+    },
+    {
+      "case": "eoat_576x2048",
+      "dtype": "float32",
+      "passed": true,
+      "input_hash": "d29c93e923591589dfee82b85cdd63bc89270dc4310ac01a2940b78c42bd10fb",
+      "outputs": [
+        {
+          "name": "out_gap_sq",
+          "passed": true,
+          "shape": [
+            576,
+            2048
+          ],
+          "dtype": "float32",
+          "reason": "",
+          "max_abs_err": 0.00048828125,
+          "max_rel_err": 2.349899577041575e-07,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 1179648,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        }
+      ],
+      "error": ""
+    }
+  ],
+  "timestamp": "2026-12-04T08:13:43+00:00",
+  "schema_version": 1
+}

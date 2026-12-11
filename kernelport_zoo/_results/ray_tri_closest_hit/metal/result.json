@@ -1,0 +1,241 @@
+{
+  "kernel": "ray_tri_closest_hit",
+  "backend": "metal",
+  "status": "PASS",
+  "hardware": "Apple M5 Pro (Metal)",
+  "reason": "",
+  "code_hash": "6345a57ab8c92e376e17d240fa394009acc299ff049fcea91fbc455f85188499",
+  "reference_hash": "96db25f4aa78d48e7a411ce55e7c9cfe744fcc182e5c1ffff0c67f03b3319d92",
+  "spec_hash": "a1395ae8439925883ebc22d7b904643ee84982ad3da9e5a1cdd55f1501e771e9",
+  "tolerances": {
+    "float32": {
+      "rtol": 1.3e-06,
+      "atol": 1e-05,
+      "reason": "torch.testing default for float32"
+    },
+    "int32": {
+      "rtol": 0.0,
+      "atol": 0.0,
+      "reason": "integer outputs must match exactly"
+    }
+  },
+  "cases": [
+    {
+      "case": "tiny_1x1",
+      "dtype": "float32",
+      "passed": true,
+      "input_hash": "8ac95402a072e954db421bce755e2cc6dde470e2c1f682e976a99b3ae27c1713",
+      "outputs": [
+        {
+          "name": "out_t",
+          "passed": true,
+          "shape": [
+            1
+          ],
+          "dtype": "float32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 1,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        },
+        {
+          "name": "out_hits",
+          "passed": true,
+          "shape": [
+            1
+          ],
+          "dtype": "int32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 1,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        }
+      ],
+      "error": ""
+    },
+    {
+      "case": "tiny_7x5",
+      "dtype": "float32",
+      "passed": true,
+      "input_hash": "a2c0175a5db1b109e847e47c33d805335517d76c57365346f3da5c5aa0b25a66",
+      "outputs": [
+        {
+          "name": "out_t",
+          "passed": true,
+          "shape": [
+            7
+          ],
+          "dtype": "float32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 7,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        },
+        {
+          "name": "out_hits",
+          "passed": true,
+          "shape": [
+            7
+          ],
+          "dtype": "int32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 7,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        }
+      ],
+      "error": ""
+    },
+    {
+      "case": "odd_257x131",
+      "dtype": "float32",
+      "passed": true,
+      "input_hash": "ef5c914a1cbb2ae21d655abed26238ba4098f514bb315410076729d4a242be0d",
+      "outputs": [
+        {
+          "name": "out_t",
+          "passed": true,
+          "shape": [
+            257
+          ],
+          "dtype": "float32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 257,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        },
+        {
+          "name": "out_hits",
+          "passed": true,
+          "shape": [
+            257
+          ],
+          "dtype": "int32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 257,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        }
+      ],
+      "error": ""
+    },
+    {
+      "case": "pow2_1024x256",
+      "dtype": "float32",
+      "passed": true,
+      "input_hash": "ef578b673700803865a54eaa5c3ab18788d12787cd14d3080f063f03f9b6183b",
+      "outputs": [
+        {
+          "name": "out_t",
+          "passed": true,
+          "shape": [
+            1024
+          ],
+          "dtype": "float32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 1024,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        },
+        {
+          "name": "out_hits",
+          "passed": true,
+          "shape": [
+            1024
+          ],
+          "dtype": "int32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 1024,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        }
+      ],
+      "error": ""
+    },
+    {
+      "case": "wall_16384x512",
+      "dtype": "float32",
+      "passed": true,
+      "input_hash": "a4698d022a5386ca4c9c78ec72970c815952713f990335c09d273d46e691521d",
+      "outputs": [
+        {
+          "name": "out_t",
+          "passed": true,
+          "shape": [
+            16384
+          ],
+          "dtype": "float32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 16384,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        },
+        {
+          "name": "out_hits",
+          "passed": true,
+          "shape": [
+            16384
+          ],
+          "dtype": "int32",
+          "reason": "",
+          "max_abs_err": 0.0,
+          "max_rel_err": 0.0,
+          "worst_index": null,
+          "num_mismatched": 0,
+          "num_elements": 16384,
+          "expected_slice": [],
+          "actual_slice": [],
+          "slice_start": 0
+        }
+      ],
+      "error": ""
+    }
+  ],
+  "timestamp": "2026-12-04T08:13:44+00:00",
+  "schema_version": 1
+}

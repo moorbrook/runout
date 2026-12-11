@@ -1,0 +1,34 @@
+{
+  "name": "ray_tri_closest_hit",
+  "source": "kernel.cu",
+  "entry": "ray_tri_closest_hit",
+  "dtypes": ["float32"],
+  "params": [
+    {"name": "ray_o",    "kind": "input",  "dtype": "float32", "shape": ["n_rays", 3]},
+    {"name": "ray_d",    "kind": "input",  "dtype": "float32", "shape": ["n_rays", 3]},
+    {"name": "tri_v0",   "kind": "input",  "dtype": "float32", "shape": ["n_tris", 3]},
+    {"name": "tri_e1",   "kind": "input",  "dtype": "float32", "shape": ["n_tris", 3]},
+    {"name": "tri_e2",   "kind": "input",  "dtype": "float32", "shape": ["n_tris", 3]},
+    {"name": "out_t",    "kind": "output", "dtype": "float32", "shape": ["n_rays"]},
+    {"name": "out_hits", "kind": "output", "dtype": "int32",   "shape": ["n_rays"]},
+    {"name": "n_rays",   "kind": "scalar", "dtype": "int32",   "value": "n_rays"},
+    {"name": "n_tris",   "kind": "scalar", "dtype": "int32",   "value": "n_tris"},
+    {"name": "max_t",    "kind": "scalar", "dtype": "float32", "value": "max_t"}
+  ],
+  "launch": {"grid": ["cdiv(n_rays, 128)"], "block": [128], "shared_mem": 0},
+  "cases": [
+    {"name": "tiny_1x1", "dims": {"n_rays": 1, "n_tris": 1, "max_t": 100.0}},
+    {"name": "tiny_7x5", "dims": {"n_rays": 7, "n_tris": 5, "max_t": 100.0}},
+    {"name": "odd_257x131", "dims": {"n_rays": 257, "n_tris": 131, "max_t": 100.0}},
+    {"name": "pow2_1024x256", "dims": {"n_rays": 1024, "n_tris": 256, "max_t": 100.0}},
+    {"name": "wall_16384x512", "dims": {"n_rays": 16384, "n_tris": 512, "max_t": 100.0}}
+  ],
+  "init": {
+    "ray_o":  {"dist": "uniform", "low": -6.0, "high": 6.0, "step": 0.0625},
+    "ray_d":  {"dist": "uniform", "low": 0.25, "high": 1.25, "step": 0.0625},
+    "tri_v0": {"dist": "uniform", "low": -4.0, "high": 8.0, "step": 0.125},
+    "tri_e1": {"dist": "uniform", "low": 0.5,  "high": 4.0, "step": 0.125},
+    "tri_e2": {"dist": "uniform", "low": -3.5, "high": -0.5, "step": 0.125}
+  },
+  "bench_case": "wall_16384x512"
+}
