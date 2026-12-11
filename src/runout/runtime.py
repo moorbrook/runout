@@ -169,8 +169,6 @@ def resolve_device(requested: str | None = None) -> str:
         return str(wp.get_device(req))
     if warp_available() and wp.is_cuda_available():
         return "cuda:0"
-    if os.environ.get("RUNOUT_DISABLE_WARP") != "1" and metal_available():
-        return "metal"
     if warp_available():
         return "cpu"
     return "numpy"
@@ -208,7 +206,20 @@ def fp64_precision_self_test(device: str | None = None) -> dict[str, Any]:
     delta = 1.0e-7
     exact = math.hypot(base + delta, delta) - base
 
-    if dev in ("numpy", "metal"):
+    if dev == "metal":
+        from .part import GpuBvhPart
+        from .distance import pair_distance_poses_gpu
+
+        # Overlapping bounding boxes force a mesh query. At this offset FP32
+        # vertices would erase the clearance between the two diagonal edges.
+        faces = np.array([[0, 1, 2]], dtype=np.int32)
+        va = base + np.array([[0., 1., 0.], [1., 0., 0.], [0., 0., 0.]])
+        vb = base + np.array([[delta, 1., 0.], [1., delta, 0.], [1., 1., 0.]])
+        a = GpuBvhPart("probe_a", va, faces, device=dev)
+        b = GpuBvhPart("probe_b", vb, faces, device=dev)
+        exact = ((base + delta) - base) / math.sqrt(2.)
+        got = pair_distance_poses_gpu(a, b, np.eye(4)[None], check_penetration=False)[0].min_distance_mm
+    elif dev == "numpy":
         x = np.array([base + delta], dtype=np.float64)
         y = np.array([delta], dtype=np.float64)
         got = float((np.sqrt(x * x + y * y) - np.float64(base))[0])
@@ -225,6 +236,7 @@ def fp64_precision_self_test(device: str | None = None) -> dict[str, Any]:
     rel_err = abs_err / max(abs(exact), 1.0e-30)
     return {
         "device": dev,
+        "arithmetic": "Metal FP32 candidates + host FP64 refinement" if dev == "metal" else f"{dev} FP64",
         "exact": exact,
         "measured": got,
         "abs_err": abs_err,

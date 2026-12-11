@@ -1,24 +1,14 @@
-"""Apple Silicon Metal GPU (`mlx.core.fast.metal_kernel`) + exact FP64 narrowphase engine.
+"""Apple Silicon MLX candidate search with host FP64 refinement.
 
-Built and verified with `kernelport` (`kernelport_zoo/{pose_aabb_gap_sq,pose_point_tri_min_dist,ray_tri_closest_hit,tri_tri_dist_sq}`:
-20/20 cases PASS on Apple M5 Pro Metal GPU).
-
-Architecture:
-  - Uploads `_CpuBvh` flat SoA SAH hierarchy once into Unified-Memory `mx.array` GPU buffers.
-  - Runs massively parallel zero-atomic register-stack BVH traversal on Apple Silicon GPU (`float32`
-    conservative bounds + division-free Moller-Trumbore, Christer Ericson closest-point, and exact 3D
-    triangle-to-triangle squared-distance kernels).
-  - Refines ONLY the tiny surviving near-minimum candidate set in strict vectorized IEEE-754 `float64`
-    on host, preserving 0.0 nm exact FP64 parity with `cuda:0`, `cpu` (Warp), and `numpy` backends.
+Standalone kernel comparisons in kernelport_zoo cover different implementations.
+Their measurements do not establish a precision bound for production geometry.
 """
 from __future__ import annotations
 
-import math
 import os
 import sys
 import threading
 import time
-import weakref
 from typing import Any
 
 import numpy as np
@@ -46,9 +36,6 @@ except Exception:  # pragma: no cover
 
 _METAL_LOCK = threading.Lock()
 _METAL_KERNELS: dict[str, Any] = {}
-_BVH_METAL_CACHE: weakref.WeakKeyDictionary[_CpuBvh, dict[str, Any]] = weakref.WeakKeyDictionary()
-_BVH_CACHE_LOCK = threading.Lock()
-
 MAX_POSE_CANDS = 524_288
 
 
@@ -64,14 +51,13 @@ def metal_available() -> bool:
 
 def _get_metal_bvh_buffers(bvh: _CpuBvh) -> dict[str, Any]:
     """Lazily upload `_CpuBvh` SoA arrays to Unified-Memory `mx.array` buffers (thread-safe)."""
-    cached = getattr(bvh, "_metal_bufs", None)
-    if cached is not None:
-        return cached
-    with _BVH_CACHE_LOCK:
-        cached = getattr(bvh, "_metal_bufs", None)
-        if cached is not None:
-            return cached
+    with bvh._metal_lock:
+        if bvh._metal_bufs is None:
+            bvh._metal_bufs = _upload_metal_bvh(bvh)
+        return bvh._metal_bufs
 
+
+def _upload_metal_bvh(bvh: _CpuBvh) -> dict[str, Any]:
     orig = bvh.orig_f64  # [3] float64
     ord_tri_c = (bvh.ord_tri - orig[None, None, :]).astype(np.float32)  # [T, 3, 3]
     v0_c = np.ascontiguousarray(ord_tri_c[:, 0, :], dtype=np.float32)
@@ -131,7 +117,6 @@ def _get_metal_bvh_buffers(bvh: _CpuBvh) -> dict[str, Any]:
         "e2": mx.array(e2_f32),
         "tlo_c": mx.array(tlo_c),
         "thi_c": mx.array(thi_c),
-        "seed_pts_f64": seed_pts_f64,
         "seed_pts_c_f32": mx.array(seed_pts_c_f32),
         "seed_ord_idx": seed_ord_idx,
     }
@@ -144,8 +129,6 @@ def _get_metal_bvh_buffers(bvh: _CpuBvh) -> dict[str, Any]:
         bufs["thi_c"],
         bufs["seed_pts_c_f32"],
     )
-    with _BVH_CACHE_LOCK:
-        setattr(bvh, "_metal_bufs", bufs)
     return bufs
 
 
@@ -280,7 +263,7 @@ inline float tri_tri_d2_metal(float3 a0, float3 a1, float3 a2, float3 b0, float3
             seg_hits_tri_metal(b0, b1, a0, ea1, ea2) ||
             seg_hits_tri_metal(b1, b2, a0, ea1, ea2) ||
             seg_hits_tri_metal(b2, b0, a0, ea1, ea2)) {
-            return 0.0f;
+            return -1.0f;
         }
     }
     float best = pt_tri_dist_sq_metal(a0, b0, eb1, eb2);
@@ -309,8 +292,9 @@ def _get_kernels() -> dict[str, Any]:
         if _METAL_KERNELS:
             return _METAL_KERNELS
 
+        kernels = {}
         # 1. SAH BVH Raycast (wall thickness): near-child-first register stack, tracks best & runner-up face
-        _METAL_KERNELS["raycast_sah"] = mx.fast.metal_kernel(
+        kernels["raycast_sah"] = mx.fast.metal_kernel(
             name="runout_bvh_raycast_sah",
             input_names=[
                 "lo_x", "lo_y", "lo_z", "hi_x", "hi_y", "hi_z",
@@ -419,19 +403,21 @@ def _get_kernels() -> dict[str, Any]:
                         tr_mx = metal::min(tr_mx, metal::max(tz1, tz2));
                         bool hr = (tr_mx >= tr_mn - eps_slab);
 
+                        if (sp + int(hl) + int(hr) > 64) {
+                            out_best_f[r] = -2;
+                            return;
+                        }
                         if (hl && hr) {
-                            if (sp + 2 <= 64) {
-                                if (tl_mn <= tr_mn) {
-                                    stack[sp++] = rc;
-                                    stack[sp++] = lc;
-                                } else {
-                                    stack[sp++] = lc;
-                                    stack[sp++] = rc;
-                                }
+                            if (tl_mn <= tr_mn) {
+                                stack[sp++] = rc;
+                                stack[sp++] = lc;
+                            } else {
+                                stack[sp++] = lc;
+                                stack[sp++] = rc;
                             }
-                        } else if (hl && sp < 64) {
+                        } else if (hl) {
                             stack[sp++] = lc;
-                        } else if (hr && sp < 64) {
+                        } else if (hr) {
                             stack[sp++] = rc;
                         }
                     }
@@ -444,7 +430,7 @@ def _get_kernels() -> dict[str, Any]:
         )
 
         # 2. SAH BVH Ray Parity (Jordan-Brouwer inside/outside; marks grazing rays as -1 for FP64 tie-break)
-        _METAL_KERNELS["ray_parity_sah"] = mx.fast.metal_kernel(
+        kernels["ray_parity_sah"] = mx.fast.metal_kernel(
             name="runout_bvh_ray_parity_sah",
             input_names=[
                 "lo_x", "lo_y", "lo_z", "hi_x", "hi_y", "hi_z",
@@ -534,7 +520,7 @@ def _get_kernels() -> dict[str, Any]:
         )
 
         # 3. Batched Pose Seed: (pose p, seed point v) -> SAH BVH closest leaf-ordered triangle
-        _METAL_KERNELS["pose_vert_seed"] = mx.fast.metal_kernel(
+        kernels["pose_vert_seed"] = mx.fast.metal_kernel(
             name="runout_bvh_pose_vert_seed",
             input_names=[
                 "lo_x", "lo_y", "lo_z", "hi_x", "hi_y", "hi_z",
@@ -620,7 +606,7 @@ def _get_kernels() -> dict[str, Any]:
         )
 
         # 4. Zero-Atomic Multi-Pose Triangle-to-BVH Exact 3D Closest-Triangle Search
-        _METAL_KERNELS["pose_tri_min_dist"] = mx.fast.metal_kernel(
+        kernels["pose_tri_min_dist"] = mx.fast.metal_kernel(
             name="runout_bvh_pose_tri_min_dist",
             input_names=[
                 "lo_x", "lo_y", "lo_z", "hi_x", "hi_y", "hi_z",
@@ -696,6 +682,10 @@ def _get_kernels() -> dict[str, Any]:
                                 float3 be1 = float3(eb1[bo + 0], eb1[bo + 1], eb1[bo + 2]);
                                 float3 be2 = float3(eb2[bo + 0], eb2[bo + 1], eb2[bo + 2]);
                                 float td2 = tri_tri_d2_metal(p0, p1, p2, b0, be1, be2, g2 <= 0.0f);
+                                if (td2 < 0.0f) {
+                                    out_ib4[gid * 4] = -2;
+                                    return;
+                                }
                                 if (td2 <= 1.0e-7f) {
                                     zero_cnt += 1;
                                     if (zero_cnt > 4) {
@@ -768,6 +758,7 @@ def _get_kernels() -> dict[str, Any]:
             ensure_row_contiguous=True,
         )
 
+        _METAL_KERNELS.update(kernels)
         return _METAL_KERNELS
 
 
@@ -927,7 +918,7 @@ def metal_raycast_wall_thickness(
             win_v[ok2] = v2[better2]
 
     # If any ray had a float32 hit that missed in strict FP64 (rare shared-edge >2-fan), fallback just those rays
-    missed_edge = np.flatnonzero((best_f_s >= 0) & (win_f < 0))
+    missed_edge = np.flatnonzero((best_f_s == -2) | ((best_f_s >= 0) & (win_f < 0)))
     exit_tri = np.full(n_r, -1, dtype=np.int32)
     exit_uv = np.zeros((n_r, 2), dtype=np.float64)
 
@@ -1195,6 +1186,7 @@ def metal_poses_distance_batch(
     out_results: list[tuple[int, Any]] = []
 
     for loc_i, p_i in enumerate(active_indices):
+        pose_start = time.perf_counter()
         R_p = R_sub[loc_i]
         t_p = t_sub[loc_i]
         rot_arg = None if np.array_equal(R_p, eye3) else R_p
@@ -1240,7 +1232,7 @@ def metal_poses_distance_batch(
                 d_min,
                 ub_p,
                 act_p,
-                per_pose_ms,
+                per_pose_ms + (time.perf_counter() - pose_start) * 1e3,
                 hc_p,
                 None if need_bool_p else (0.0 if compute_overlap_volume else None),
             ),

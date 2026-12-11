@@ -24,6 +24,8 @@ pip install "runout[mujoco]"                # Zero-copy MuJoCo Warp >= 4.0 conta
 pip install "runout[boolean,step,mujoco]"   # Everything
 ```
 
+On Apple Silicon, install this branch with `uv tool install --python 3.12 ".[metal,boolean,step]"` from its checkout. Use `runout doctor --device metal` to exercise the MLX backend. Select `device="metal"` for large pose sweeps. Automatic selection prefers Warp CPU on Macs.
+
 ## Quickstart
 
 ```python

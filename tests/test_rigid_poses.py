@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from runout import (
+    metal_available,
     GpuBvhPart,
     pair_distance_gpu,
     pair_distance_poses_batch_gpu,
@@ -26,6 +27,8 @@ def _has_cuda() -> bool:
 
 HAS_CUDA = _has_cuda()
 DEVICES = ["numpy", "cuda:0"] if HAS_CUDA else ["numpy"]
+if metal_available():
+    DEVICES.append("metal")
 
 
 def _rot_xyz(rx_deg: float, ry_deg: float, rz_deg: float, t: tuple[float, float, float]) -> np.ndarray:

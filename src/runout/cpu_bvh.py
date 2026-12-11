@@ -52,6 +52,8 @@ class _CpuBvh:
     ord_n_unit: np.ndarray     # float64[N_tris, 3] leaf-ordered unit face normals
     ord_n_ok: np.ndarray       # bool[N_tris] non-degenerate face normal mask
     tri_cent: np.ndarray       # float64[N_tris, 3] original-order triangle centroids
+    _metal_bufs: dict[str, Any] | None = field(default=None, repr=False)
+    _metal_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _kdtree: Any = field(default=None, repr=False)
     _kdtree_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _wn_dipole: tuple[np.ndarray, np.ndarray, np.ndarray] | None = field(default=None, repr=False)

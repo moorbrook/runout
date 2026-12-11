@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from runout import (
+    metal_available,
     CoaxialBoreSpec,
     GpuBvhPart,
     KeepOutSpec,
@@ -32,6 +33,8 @@ from runout.mesh_utils import _manifold3d_available
 from runout.runtime import warp_available
 
 DEVICES = ["cpu", "numpy"] if warp_available() else ["numpy"]
+if metal_available():
+    DEVICES.append("metal")
 HAS_M3D = _manifold3d_available()
 
 

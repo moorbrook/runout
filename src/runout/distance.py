@@ -26,7 +26,7 @@ from .cpu_bvh import (
 )
 from .gpu_mesh_prep import gpu_batch_compute_slab_vmax_f32
 from .kernels import _get_warp_kernels
-from .metal_bvh import metal_point_in_mesh_parity, metal_poses_distance_batch
+from .metal_bvh import MAX_POSE_CANDS, metal_poses_distance_batch
 from .mesh_utils import (
     _PROJ_ROW_ATOL,
     _RIGID_ORTHO_RTOL,
@@ -4346,7 +4346,7 @@ def _pair_distance_gpu_impl(
     )
 
     if not use_gpu:
-        if qa.device == "metal" and qb.device == "metal" and (qa.n_bvh_tris * qb.n_bvh_tris) >= 65_536:
+        if qa.device == "metal" and qb.device == "metal" and qa.n_bvh_tris <= MAX_POSE_CANDS and (qa.n_bvh_tris * qb.n_bvh_tris) >= 65_536:
             R_inv_single = R_q.T
             t_inv_single = -(R_inv_single @ t_q)
             (_, r_m), = metal_poses_distance_batch(
@@ -7690,7 +7690,7 @@ def pair_distance_poses_gpu(
     )
 
     if not use_gpu:
-        if qa.device == "metal" and qb.device == "metal":
+        if qa.device == "metal" and qb.device == "metal" and qa.n_bvh_tris <= MAX_POSE_CANDS:
             if check_penetration:
                 _ = qa.watertight
                 _ = qb.watertight
@@ -7698,29 +7698,34 @@ def pair_distance_poses_gpu(
                 _ = qb._rep_verts_mm
                 _ = qa._pen_pts_mm
                 _ = qb._pen_pts_mm
-            flat_done = metal_poses_distance_batch(
-                qa,
-                qb,
-                R_q_all,
-                t_q_all,
-                R_inv_all,
-                t_inv_all,
-                idx_arr.tolist(),
-                aabb_gaps,
-                has_interior_overlaps,
-                pos_aabb_ov_arr,
-                check_penetration=check_penetration,
-                max_dist_mm=max_dist_mm,
-                compute_overlap_volume=compute_overlap_volume,
-                both_wt_poses=both_wt_poses,
-                pdr_cls=PairDistanceResult,
-                pen_fns=(
-                    _cpu_penetration_depth,
-                    _cpu_strict_interior_crossing,
-                    _cpu_shallow_penetration_refine_fp64,
-                    _cpu_crossing_penetration_depth_fp64,
-                ),
-            )
+            # Bound both triangle outputs and the two 1024-point seed grids.
+            poses_per_chunk = max(1, MAX_POSE_CANDS // max(1024, qa.n_bvh_tris))
+            flat_done = []
+            for start in range(0, n_active, poses_per_chunk):
+                chunk = metal_poses_distance_batch(
+                    qa,
+                    qb,
+                    R_q_all,
+                    t_q_all,
+                    R_inv_all,
+                    t_inv_all,
+                    idx_arr[start:start + poses_per_chunk].tolist(),
+                    aabb_gaps,
+                    has_interior_overlaps,
+                    pos_aabb_ov_arr,
+                    check_penetration=check_penetration,
+                    max_dist_mm=max_dist_mm,
+                    compute_overlap_volume=compute_overlap_volume,
+                    both_wt_poses=both_wt_poses,
+                    pdr_cls=PairDistanceResult,
+                    pen_fns=(
+                        _cpu_penetration_depth,
+                        _cpu_strict_interior_crossing,
+                        _cpu_shallow_penetration_refine_fp64,
+                        _cpu_crossing_penetration_depth_fp64,
+                    ),
+                )
+                flat_done.extend(chunk)
         else:
             ta_raw, bvh_a_raw = qa._get_cpu_bvh()
             tb_raw, bvh_b_raw = qb._get_cpu_bvh()
@@ -7823,7 +7828,7 @@ def pair_distance_poses_gpu(
                         rot_p_ov = None if np.array_equal(R_p_ov, _EYE3_F64) else R_p_ov
                         mp_p_out = _cpu_crossing_penetration_depth_fp64(qa, qb, t_q_all[p_i], rot=rot_p_ov)
                         sg_p_out = -mp_p_out
-                    r_p = pdr_cls(
+                    r_p = PairDistanceResult(
                         r_p.min_distance_mm,
                         mp_p_out,
                         sg_p_out,

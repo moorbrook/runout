@@ -33,13 +33,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-boolean = ["manifold3d>=3.0"]
+metal = ["mlx>=0.32.5; sys_platform == 'darwin' and platform_machine == 'arm64'"]
+boolean = ["manifold3d>=3.0,<4"]
 step = ["nanocct>=8.0; python_version == '3.12'"]
 mujoco = [
     "mujoco>=4.0.0; python_version >= '3.11'",
     "mujoco-warp>=4.0.0; python_version >= '3.11'",
 ]
-dev = ["pytest>=8.0", "manifold3d>=3.0"]
+dev = ["pytest>=8.0", "manifold3d>=3.0,<4"]
 
 [project.scripts]
 runout = "runout.cli:main"

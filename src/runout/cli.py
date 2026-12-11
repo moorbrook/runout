@@ -2034,6 +2034,7 @@ def _cmd_doctor(args: argparse.Namespace, out: TextIO) -> int:
         },
         "fp64_self_test": {
             "device": fp64_res["device"],
+            "arithmetic": fp64_res["arithmetic"],
             "exact": _json_float(fp64_res["exact"]),
             "measured": _json_float(fp64_res["measured"]),
             "abs_err": _json_float(fp64_res["abs_err"]),
@@ -2059,7 +2060,7 @@ def _cmd_doctor(args: argparse.Namespace, out: TextIO) -> int:
             out,
         )
         _emit_line(
-            f"FP64 self-test: {status} "
+            f"FP64 self-test: {status} ({fp64_res['arithmetic']}) "
             f"(abs_err={fp64_res['abs_err']:.2e}, rel_err={fp64_res['rel_err']:.2e})",
             out,
         )
@@ -3271,7 +3272,7 @@ def _add_common_output_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--device",
         default="auto",
-        help="Execution device: auto, cuda:0, cpu, or numpy (default: auto).",
+        help="Execution device: auto, cuda:0, metal, cpu, or numpy (default: auto).",
     )
     p.add_argument("--json", action="store_true", help="Emit strict RFC-8259 JSON output.")
     p.add_argument("-q", "--quiet", action="store_true", help="Suppress human-readable stdout.")
